@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AR Companion Mockup</title>
+<link rel="stylesheet" href="vendor/pannellum/pannellum.css">
 <style>
   :root {
     --hud-bg: rgba(12, 18, 28, 0.58);
@@ -14,7 +15,7 @@
     --side-bg: #f4f5f7;
     --side-text: #1c2230;
     --side-muted: #5b6475;
-    --pet: #ffb347;
+    --pet: #ffffff;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b0f16; color: var(--text); }
@@ -24,34 +25,37 @@
   .app { display: flex; height: 100vh; }
   .view { position: relative; flex: 1; overflow: hidden; background: #111; }
   #pano { position: absolute; inset: 0; }
-  .demo-bg { position: absolute; inset: 0; background: linear-gradient(#8ec5ff 0%, #d6ecff 46%, #9aa3ad 46%, #5f6770 100%); }
-  .demo-bg::after { content: "Demo mode (no Street View)"; position: absolute; bottom: 12px; right: 16px; color: #fff; font-size: 12px; opacity: .8; }
+  #pano .pnlm-load-box { z-index: 2; }
+  #pano .pnlm-panorama-info { display: none !important; }
+  .credit { position: absolute; right: 10px; bottom: 8px; z-index: 6; font-size: 11px; color: #fff; background: rgba(0,0,0,.45); padding: 3px 8px; border-radius: 6px; max-width: 60%; }
+  .credit a { color: #cfefff; }
 
   /* ---------- Glasses HUD ---------- */
   .hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
   .vignette { position: absolute; inset: 0; box-shadow: inset 0 0 140px 50px rgba(0,0,0,.55); background: linear-gradient(180deg, rgba(95,227,255,.06), transparent 30%); }
   .hud .interactive { pointer-events: auto; }
   .hud.no-gestures .gesture { pointer-events: none; }
-  .hud.ar-paused .pet, .hud.ar-paused .menu, .hud.ar-paused .panel, .hud.ar-paused .talk { display: none; }
+  .hud.ar-paused .pet, .hud.ar-paused .menu, .hud.ar-paused .panel, .hud.ar-paused .talk, .hud.ar-paused .settings-page { display: none; }
 
-  .status { position: absolute; top: 16px; left: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { background: var(--hud-bg); border: 1px solid var(--hud-border); border-radius: 999px; padding: 5px 12px; font-size: 13px; backdrop-filter: blur(6px); }
+  .topleft { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .status { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { background: var(--hud-bg); border: 1px solid var(--hud-border); border-radius: 999px; padding: 4px 11px; font-size: 12px; backdrop-filter: blur(6px); }
   .chip.off { color: #ffb4b4; border-color: rgba(255,150,150,.45); }
 
-  .menu { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
+  .menu { display: flex; gap: 8px; }
   .menu button, .item, .panel-close, .mini, .talk button {
     background: var(--hud-bg); color: var(--text); border: 1px solid var(--hud-border); border-radius: 14px; cursor: pointer; backdrop-filter: blur(8px);
   }
-  .menu button { padding: 12px 20px; font-size: 15px; font-weight: 600; min-width: 112px; }
+  .menu button { padding: 10px 16px; font-size: 14px; font-weight: 600; min-width: 96px; }
   .menu button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(95,227,255,.35); }
   .menu button:hover, .item:hover { border-color: var(--accent); }
 
   .hud.wheel-mode .wheel-focus { outline: 3px solid var(--accent); outline-offset: 3px; }
 
-  .panel { position: absolute; top: 72px; right: 16px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 180px); display: flex; flex-direction: column;
+  .panel { position: absolute; top: 112px; left: 16px; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 140px); display: flex; flex-direction: column;
     background: rgba(12,18,28,.72); border: 1px solid var(--hud-border); border-radius: 18px; backdrop-filter: blur(10px); }
-  .panel header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
-  .panel h2 { margin: 0; font-size: 17px; }
+  .panel header, .settings-card header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
+  .panel h2, .settings-card h2 { margin: 0; font-size: 17px; }
   .panel-close { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; line-height: 1; }
   .panel-body { overflow-y: auto; padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
   .panel-foot { display: flex; justify-content: flex-end; gap: 6px; padding: 8px 12px 12px; border-top: 1px solid rgba(160,230,255,.15); }
@@ -59,6 +63,7 @@
   .item { text-align: left; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
   .item span { font-size: 12px; color: var(--muted); }
   .item.primary { border-color: var(--accent); }
+  .item.current { border-color: var(--accent); background: rgba(95,227,255,.14); }
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
   .field input { font: inherit; color: var(--text); background: rgba(255,255,255,.08); border: 1px solid var(--hud-border); border-radius: 10px; padding: 8px 10px; }
@@ -66,24 +71,54 @@
   .swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: var(--c); cursor: pointer; }
   .swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
 
+  /* ---------- Settings page (glasses settings button) ---------- */
+  .settings-page { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(4,8,14,.45); padding: 24px; }
+  .settings-card { width: min(460px, 100%); max-height: 100%; display: flex; flex-direction: column; background: rgba(12,18,28,.86); border: 1px solid var(--hud-border);
+    border-radius: 22px; backdrop-filter: blur(14px); box-shadow: 0 20px 60px rgba(0,0,0,.5); animation: pop .18s ease-out; }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .settings-body { overflow-y: auto; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .settings-body h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .settings-body section { display: flex; flex-direction: column; gap: 8px; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-direction: row; }
+  .toggle .sw { flex: none; width: 40px; height: 22px; border-radius: 999px; background: rgba(255,255,255,.18); position: relative; transition: background .2s; }
+  .toggle .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; }
+  .toggle[aria-checked="true"] .sw { background: var(--accent); }
+  .toggle[aria-checked="true"] .sw::after { left: 21px; }
+  .credits { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; padding-left: 16px; }
+  .credits a { color: #cfefff; }
+  .settings-foot { padding: 10px 16px 14px; border-top: 1px solid rgba(160,230,255,.15); font-size: 12px; color: var(--muted); text-align: center; }
+
   .talk { position: absolute; top: 16px; right: 16px; display: flex; gap: 6px; }
-  .talk input { width: 210px; font: inherit; font-size: 14px; color: var(--text); background: var(--hud-bg); border: 1px solid var(--hud-border); border-radius: 999px; padding: 7px 14px; backdrop-filter: blur(6px); }
+  .talk input { width: 220px; font: inherit; font-size: 14px; color: var(--text); background: var(--hud-bg); border: 1px solid var(--hud-border); border-radius: 999px; padding: 7px 14px; backdrop-filter: blur(6px); }
   .talk input::placeholder { color: var(--muted); }
   .talk button { border-radius: 999px; padding: 0 12px; font-size: 13px; }
   .talk button.listening { border-color: #ff7a7a; color: #ffb4b4; }
 
-  /* ---------- Companion ---------- */
-  .pet { position: absolute; bottom: 104px; left: 50%; transform: translateX(-50%); transition: left 3s ease-in-out; cursor: pointer; background: none; border: 0; padding: 0; }
-  .pet .body { width: 68px; height: 60px; border-radius: 50% 50% 44% 44%; background: radial-gradient(circle at 35% 30%, #fff8 0 12%, transparent 13%), var(--pet);
-    position: relative; box-shadow: 0 10px 18px rgba(0,0,0,.35); animation: bob 1.6s ease-in-out infinite; }
-  .pet.flip .body { transform: scaleX(-1); }
-  .pet .eye { position: absolute; top: 22px; width: 10px; height: 13px; background: #1c2230; border-radius: 50%; }
-  .pet .eye.l { left: 20px; } .pet .eye.r { right: 20px; }
-  .pet .ear { position: absolute; top: -8px; width: 18px; height: 20px; background: var(--pet); border-radius: 50% 50% 20% 20%; }
-  .pet .ear.l { left: 8px; transform: rotate(-18deg); } .pet .ear.r { right: 8px; transform: rotate(18deg); }
-  .pet .cheek { position: absolute; top: 36px; width: 10px; height: 6px; background: #ff7a8a99; border-radius: 50%; }
-  .pet .cheek.l { left: 10px; } .pet .cheek.r { right: 10px; }
-  @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+  /* ---------- Companion: Apollo the shima enaga ---------- */
+  .pet { position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); transition: left 3s ease-in-out; cursor: pointer; background: none; border: 0; padding: 0; }
+  .bird { position: relative; width: 84px; height: 76px; animation: hop 2.2s ease-in-out infinite; }
+  .pet.flip .bird-inner { transform: scaleX(-1); }
+  .bird-inner { position: absolute; inset: 0; transition: transform .3s; }
+  .bird .tail { position: absolute; right: -34px; top: 40px; width: 50px; height: 9px; border-radius: 2px 8px 8px 2px; transform: rotate(-14deg); transform-origin: left center;
+    background: linear-gradient(180deg, #2b2a31 0 62%, #f2f2f2 62%); animation: tail 2.2s ease-in-out infinite; }
+  .bird .body { position: absolute; left: 4px; top: 6px; width: 72px; height: 66px; border-radius: 50% 50% 46% 46% / 54% 54% 46% 46%;
+    background: radial-gradient(circle at 42% 32%, #fff 0 46%, var(--pet) 78%, color-mix(in srgb, var(--pet) 82%, #b9b2c0) 100%);
+    box-shadow: 0 10px 18px rgba(0,0,0,.32), inset -6px -8px 14px rgba(150,140,160,.25); }
+  .bird .fluff { position: absolute; top: 0; width: 14px; height: 12px; border-radius: 50%; background: #fff; }
+  .bird .fluff.a { left: 26px; top: 2px; } .bird .fluff.b { left: 36px; top: 0; width: 12px; } .bird .fluff.c { left: 46px; top: 3px; width: 11px; height: 10px; }
+  .bird .wing { position: absolute; right: -4px; top: 30px; width: 26px; height: 30px; border-radius: 40% 60% 50% 50% / 45% 55% 45% 55%;
+    background: linear-gradient(105deg, #fff 0 18%, #d9b4b8 18% 46%, #2f2a30 46%); transform: rotate(-10deg); }
+  .bird .eye { position: absolute; top: 27px; width: 7px; height: 8px; background: #15141a; border-radius: 50%; animation: blink 4.5s infinite; }
+  .bird .eye::after { content: ""; position: absolute; top: 1px; left: 1px; width: 2.5px; height: 2.5px; background: #fff; border-radius: 50%; }
+  .bird .eye.l { left: 24px; } .bird .eye.r { left: 46px; }
+  .bird .beak { position: absolute; top: 33px; left: 34px; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #24222a; }
+  .bird .blush { position: absolute; top: 38px; width: 9px; height: 5px; background: #ffb3c1aa; border-radius: 50%; }
+  .bird .blush.l { left: 15px; } .bird .blush.r { left: 53px; }
+  .bird .foot { position: absolute; bottom: 0; width: 2px; height: 8px; background: #3a3540; border-radius: 2px; }
+  .bird .foot.l { left: 32px; } .bird .foot.r { left: 46px; }
+  @keyframes hop { 0%, 70%, 100% { translate: 0 0; } 78% { translate: 0 -10px; } 86% { translate: 0 0; } 92% { translate: 0 -4px; } }
+  @keyframes tail { 0%, 70%, 100% { rotate: 0deg; } 80% { rotate: -8deg; } 90% { rotate: 4deg; } }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
   .bubble { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 240px; background: #fff; color: #1c2230;
     padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.35; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
   .bubble::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: #fff; }
@@ -92,17 +127,7 @@
   .toast { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75); color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px;
     opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 30; white-space: nowrap; }
   .toast.show { opacity: 1; }
-
-  /* ---------- API key screen ---------- */
-  .keyscreen { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8,12,18,.92); padding: 16px; }
-  .keycard { width: min(440px, 100%); background: #fff; color: var(--side-text); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
-  .keycard h1 { margin: 0; font-size: 20px; }
-  .keycard p { margin: 0; font-size: 14px; color: var(--side-muted); line-height: 1.45; }
-  .keycard input { font: inherit; padding: 10px 12px; border: 1px solid #c9ced8; border-radius: 10px; }
-  .keycard .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid #c9ced8; background: #fff; cursor: pointer; }
-  .btn.primary { background: #1c2230; color: #fff; border-color: #1c2230; }
-  .err { color: #b3261e !important; }
 
   /* ---------- Side panel: glasses ---------- */
   .side { width: 310px; background: var(--side-bg); color: var(--side-text); padding: 22px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
@@ -126,6 +151,7 @@
   .gbtn.power { left: 9.06%; top: 48.7%; }
   .gbtn.wheel { left: 90.9%; top: 37.3%; }
   .gbtn.settings { left: 90.9%; top: 64%; }
+  .gbtn.settings[aria-pressed="true"] { background: #1f8fb0; }
   .glass-status { font-size: 13px; font-weight: 600; text-align: center; }
 
   .legend { display: flex; flex-direction: column; gap: 12px; }
@@ -143,9 +169,10 @@
     .app { flex-direction: column; height: auto; min-height: 100vh; }
     .view { height: 72vh; flex: none; }
     .side { width: auto; }
+    .talk { top: auto; bottom: 16px; right: 16px; }
     .talk input { width: 150px; }
-    .menu button { min-width: 0; padding: 10px 14px; font-size: 14px; }
-    .panel { top: auto; bottom: 84px; max-height: 50%; }
+    .menu button { min-width: 0; padding: 8px 12px; font-size: 13px; }
+    .panel { max-height: calc(100% - 190px); }
   }
 </style>
 </head>
@@ -158,31 +185,37 @@
     <div class="hud" id="hud">
       <div class="vignette"></div>
 
-      <div class="status">
-        <span class="chip" id="chipAR">AR on</span>
-        <span class="chip" id="chipGest">Gestures on</span>
-        <span class="chip" id="clock"></span>
+      <div class="topleft">
+        <nav class="menu interactive">
+          <button class="gesture" data-focusable data-open="explore">Explore</button>
+          <button class="gesture" data-focusable data-open="customize">Customize</button>
+          <button class="gesture" data-focusable data-open="memories">Memories</button>
+        </nav>
+        <div class="status">
+          <span class="chip" id="chipAR">AR on</span>
+          <span class="chip" id="chipGest">Gestures on</span>
+          <span class="chip" id="clock"></span>
+        </div>
       </div>
 
       <form class="talk interactive" id="talk" autocomplete="off">
-        <input id="talkInput" aria-label="Talk to your companion" placeholder='Say "Hey Pip…"'>
+        <input id="talkInput" aria-label="Talk to your companion" placeholder='Say "Hey Apollo…"'>
         <button type="button" id="micBtn" title="Speak (Chrome)">Mic</button>
       </form>
 
       <button class="pet interactive gesture" id="pet" data-focusable aria-label="Companion">
         <div class="bubble" id="bubble"></div>
-        <div class="body">
-          <div class="ear l"></div><div class="ear r"></div>
+        <div class="bird"><div class="bird-inner">
+          <div class="tail"></div>
+          <div class="wing"></div>
+          <div class="foot l"></div><div class="foot r"></div>
+          <div class="body"></div>
+          <div class="fluff a"></div><div class="fluff b"></div><div class="fluff c"></div>
           <div class="eye l"></div><div class="eye r"></div>
-          <div class="cheek l"></div><div class="cheek r"></div>
-        </div>
+          <div class="beak"></div>
+          <div class="blush l"></div><div class="blush r"></div>
+        </div></div>
       </button>
-
-      <nav class="menu interactive">
-        <button class="gesture" data-focusable data-open="explore">Explore</button>
-        <button class="gesture" data-focusable data-open="customize">Customize</button>
-        <button class="gesture" data-focusable data-open="memories">Memories</button>
-      </nav>
 
       <section class="panel interactive hidden" id="panel">
         <header>
@@ -195,22 +228,22 @@
           <button class="mini gesture" data-scroll="1" aria-label="Scroll down">▼</button>
         </div>
       </section>
-    </div>
 
-    <div class="toast" id="toast"></div>
-
-    <div class="keyscreen hidden" id="keyscreen">
-      <form class="keycard" id="keyform">
-        <h1>Connect Google Street View</h1>
-        <p>Paste a Google Maps API key with the <strong>Maps JavaScript API</strong> enabled. It's saved only in this browser.</p>
-        <p class="err hidden" id="keyerr"></p>
-        <input id="keyInput" placeholder="AIza…" aria-label="Google Maps API key">
-        <div class="row">
-          <button class="btn primary" type="submit">Load Street View</button>
-          <button class="btn" type="button" id="demoBtn">Try demo without it</button>
+      <!-- Settings page: opened and closed by the settings button on the glasses -->
+      <div class="settings-page interactive hidden" id="settingsPage" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="settings-card">
+          <header>
+            <h2 id="settingsTitle">Settings</h2>
+            <button class="panel-close" id="settingsClose" data-focusable aria-label="Close settings">×</button>
+          </header>
+          <div class="settings-body" id="settingsBody"></div>
+          <div class="settings-foot">Press the settings button on the glasses again to close</div>
         </div>
-      </form>
+      </div>
     </div>
+
+    <div class="credit" id="credit"></div>
+    <div class="toast" id="toast"></div>
   </main>
 
   <!-- The physical glasses -->
@@ -236,7 +269,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg>
       </button>
       <button class="gbtn wheel" id="btnWheel" aria-label="Scroll wheel"></button>
-      <button class="gbtn settings" id="btnSettings" aria-label="Settings button">
+      <button class="gbtn settings" id="btnSettings" aria-label="Settings button" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
       </button>
     </div>
@@ -248,108 +281,85 @@
       <div class="row"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></div><div><strong>Power (left)</strong>
         <ul><li>Click to pause/resume AR</li><li>Double-click for hand gestures on/off</li><li>Hold to power on/off</li></ul></div></div>
       <div class="row"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/></svg></div><div><strong>Settings (right)</strong>
-        <ul><li>Click to open settings</li></ul></div></div>
+        <ul><li>Click to open the settings page</li><li>Click again to close it</li></ul></div></div>
     </div>
 
     <button class="btn wear" id="wearBtn">Take glasses off</button>
 
     <div class="keys">
+      Drag the view to look around.<br>
       Keyboard: <kbd>J</kbd>/<kbd>K</kbd> scroll · <kbd>Enter</kbd> select · <kbd>Esc</kbd> back ·
       <kbd>P</kbd> pause AR · <kbd>G</kbd> gestures · <kbd>O</kbd> power · <kbd>S</kbd> settings
     </div>
   </aside>
 </div>
 
+<script src="vendor/pannellum/pannellum.js"></script>
 <script>
 /* ================= CONFIG — edit these ================= */
-const CONFIG = {
-  apiKey: "",                                  // optional: paste your key here instead of using the in-page prompt
-  start: { lat: 47.6587, lng: -122.3133 },     // University Way NE ("The Ave"), Seattle
-  startHeading: 0
-};
+// Panoramas in panos/, in equirectangular projection. For a full 360° photo leave out haov/vaov;
+// for a partial panorama set haov/vaov (degrees across/tall). yaw/pitch = where the view starts looking. Credits are shown on screen (required by the photo licenses).
 const PLACES = [
-  { name: "The Ave",           blurb: "University Way NE",  lat: 47.6587, lng: -122.3133, heading: 0 },
-  { name: "Gas Works Park",    blurb: "Lake Union views",   lat: 47.6456, lng: -122.3344, heading: 180 },
-  { name: "Pike Place Market", blurb: "Downtown Seattle",   lat: 47.6094, lng: -122.3418, heading: 330 },
-  { name: "Kerry Park",        blurb: "Skyline overlook",   lat: 47.6295, lng: -122.3599, heading: 150 }
+  { id: "reactor", name: "More Hall Annex", blurb: "UW campus · old nuclear reactor building (demolished 2016)",
+    file: "panos/uw-reactor-building.jpg", haov: 180, vaov: 91, yaw: 0,
+    author: "Joe Mabel", license: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:U_of_Washington_Nuclear_Reactor_Building_pano_01.jpg" },
+  { id: "methodist", name: "University Temple", blurb: "NE 43rd St & 15th Ave NE, across from campus",
+    file: "panos/university-methodist-temple.jpg", haov: 180, vaov: 95, yaw: 0,
+    author: "Joe Mabel", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Seattle_-_University_Methodist_Temple_pano_01.jpg" },
+  { id: "wilsonian", name: "The Ave", blurb: "University Way NE at NE 47th St (the Wilsonian)",
+    file: "panos/wilsonian-the-ave.jpg", haov: 180, vaov: 92, yaw: 0,
+    author: "Joe Mabel", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Seattle_-_Wilsonian_pano_01.jpg" }
 ];
-const COLORS = ["#ffb347", "#7ee08a", "#7cc7ff", "#ff8fb8", "#c3a6ff"];
+const COLORS = ["#ffffff", "#fff3dc", "#e4f3ff", "#ffe6ee", "#ece6ff"];
+const DEFAULT_NAME = "Apollo";
 const JOKES = [
   "Why do Java developers wear glasses? Because they don't C#.",
   "I'd tell you a UDP joke, but you might not get it.",
   "There are 10 kinds of people: those who understand binary and those who don't.",
-  "Why was the array so calm? It knew its place, index by index."
+  "Why did the bird join the CS department? It heard there'd be lots of tweets... I mean trees."
 ];
 /* ======================================================= */
 
 const $ = s => document.querySelector(s);
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  get(k, d) { try { const v = localStorage.getItem("outsight." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("outsight." + k, JSON.stringify(v)); } catch (e) {} }
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const placeById = id => PLACES.find(p => p.id === id);
 
 const state = {
   on: true, ar: true, gestures: true, worn: true,
-  petName: store.get("petName", "Pip"),
+  petName: store.get("petName", DEFAULT_NAME),
   petColor: store.get("petColor", COLORS[0]),
   memories: store.get("memories", []),
-  panel: null, focus: 0, demo: false
+  panel: null, settings: false, focus: 0
 };
 
 const hud = $("#hud"), pet = $("#pet"), bubble = $("#bubble"), panel = $("#panel"), panelBody = $("#panelBody");
-let panorama = null, sv = null;
+const settingsPage = $("#settingsPage"), settingsBody = $("#settingsBody");
 
-/* ---------------- Street View loading ---------------- */
-function getKey() { return CONFIG.apiKey || store.get("gmapsKey", ""); }
-
-function showKeyScreen(msg) {
-  $("#keyscreen").classList.remove("hidden");
-  const e = $("#keyerr");
-  e.textContent = msg || ""; e.classList.toggle("hidden", !msg);
-  $("#keyInput").value = getKey();
-}
-$("#keyform").addEventListener("submit", e => {
-  e.preventDefault();
-  const k = $("#keyInput").value.trim();
-  if (!k) return;
-  store.set("gmapsKey", k);
-  location.reload();
+/* ---------------- 360° viewer ---------------- */
+const scenes = {};
+PLACES.forEach(p => {
+  scenes[p.id] = { title: p.name, panorama: p.file, yaw: p.yaw || 0, pitch: p.pitch || 0, hfov: 90 };
+  // Partial panorama: keep the view inside the photo. (Pannellum's avoidShowingBackground breaks rendering in 2.5.6, so limit pitch/zoom here.)
+  if (p.haov) Object.assign(scenes[p.id], { haov: p.haov, vaov: p.vaov, vOffset: p.vOffset || 0,
+    minPitch: (p.vOffset || 0) - p.vaov / 2, maxPitch: (p.vOffset || 0) + p.vaov / 2, maxHfov: 100 });
 });
-$("#demoBtn").addEventListener("click", startDemo);
-
-window.gm_authFailure = () => showKeyScreen("Google rejected that key. Check that the Maps JavaScript API is enabled and that the key allows this address (e.g. http://localhost:8000/*).");
-
-function loadMaps(key) {
-  const s = document.createElement("script");
-  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=initStreetView&v=weekly`;
-  s.async = true;
-  s.onerror = () => showKeyScreen("Couldn't reach Google Maps. Check your internet connection.");
-  document.head.appendChild(s);
+const viewer = pannellum.viewer("pano", {
+  default: { firstScene: PLACES[0].id, autoLoad: true, sceneFadeDuration: 700, showControls: false, showFullscreenCtrl: false, keyboardZoom: false, compass: false },
+  scenes
+});
+viewer.on("scenechange", id => { showCredit(id); onMoved(); });
+function showCredit(id) {
+  const p = placeById(id);
+  $("#credit").innerHTML = p ? `${esc(p.name)} · Photo: ${esc(p.author)}, <a href="${esc(p.source)}" target="_blank" rel="noopener">${esc(p.license)}</a>` : "";
 }
-
-window.initStreetView = function () {
-  panorama = new google.maps.StreetViewPanorama($("#pano"), {
-    position: CONFIG.start,
-    pov: { heading: CONFIG.startHeading, pitch: 0 },
-    addressControl: false, fullscreenControl: false, motionTracking: false, motionTrackingControl: false,
-    panControl: false, zoomControl: false, enableCloseButton: false, showRoadLabels: false,
-    linksControl: true, clickToGo: true
-  });
-  sv = new google.maps.StreetViewService();
-  panorama.addListener("position_changed", onMoved);
-  $("#keyscreen").classList.add("hidden");
-  boot();
-};
-
-function startDemo() {
-  state.demo = true;
-  $("#pano").className = "demo-bg";
-  $("#keyscreen").classList.add("hidden");
-  boot();
-}
+showCredit(PLACES[0].id);
+function currentScene() { return viewer.getScene(); }
+function currentPlace() { const p = placeById(currentScene()); return p ? p.name : "somewhere on campus"; }
 
 /* ---------------- Companion ---------------- */
 let sayTimer, petX = 50, moves = 0, lastMoveSay = 0;
@@ -360,51 +370,48 @@ function say(text, ms = 4500) {
   sayTimer = setTimeout(() => bubble.classList.remove("show"), ms);
 }
 function wander() {
-  if (!state.on || !state.worn || !state.ar) return;
+  if (!state.on || !state.worn || !state.ar || state.settings) return;
   const nx = 14 + Math.random() * 62;
-  pet.classList.toggle("flip", nx < petX);
+  pet.classList.toggle("flip", nx > petX);
   petX = nx;
   pet.style.left = nx + "%";
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 pet.addEventListener("click", () => {
   say(pick([
-    `Hi! I'm ${state.petName}.`,
-    "Want to go somewhere? Try Explore!",
+    `Chirp! I'm ${state.petName}.`,
+    "Want to fly somewhere? Try Explore!",
     "This spot is nice. Save it in Memories?",
-    `*happy ${state.petName} noises*`,
-    "Click the arrows on the street to walk with me!"
+    `*fluffs up feathers*`,
+    "Drag the view to look around with me!",
+    "Tweet tweet! Go Huskies!"
   ]));
 });
 function onMoved() {
   moves++;
   const now = Date.now();
-  if (moves > 1 && now - lastMoveSay > 8000 && Math.random() < 0.5) {
+  if (moves > 1 && now - lastMoveSay > 8000 && Math.random() < 0.6) {
     lastMoveSay = now;
-    say(pick(["Ooh, a new spot!", "Wait up!", "Where to next?", "I like it here."]), 3000);
+    say(pick(["Ooh, a new spot!", "Wait for me! *flap flap*", "Where to next?", "I like it here. Chirp!"]), 3000);
   }
-}
-function currentPlace() {
-  if (state.demo || !panorama) return "Demo street";
-  const loc = panorama.getLocation();
-  return (loc && (loc.description || loc.shortDescription)) || "Somewhere new";
 }
 
 /* ---------------- Talking (voice mirror) ---------------- */
 function handleTalk(raw) {
   if (!state.on || !state.worn) return;
   let q = raw.trim().toLowerCase().replace(new RegExp("^hey\\s*,?\\s*" + escRe(state.petName.toLowerCase()) + "[\\s,!.]*"), "");
-  if (!q) return say("I'm listening!");
-  if (/settings/.test(q))                 { openPanel("settings"); return say("Opening settings."); }
+  if (!q) return say("I'm listening! Chirp?");
+  if (/settings/.test(q))                 { if (!state.settings) toggleSettings(); return say("Opening settings."); }
   if (/(save|remember)/.test(q))          return saveMemory();
   if (/memor/.test(q))                    { openPanel("memories"); return say("Here are our memories."); }
-  if (/explore|take me|go somewhere/.test(q)) { openPanel("explore"); return say("Where should we go?"); }
+  if (/explore|take me|go somewhere/.test(q)) { openPanel("explore"); return say("Where should we fly?"); }
   if (/customi[sz]e|change (your )?colou?r/.test(q)) { openPanel("customize"); return say("Ooh, makeover time!"); }
   if (/joke/.test(q))                     return say(pick(JOKES), 7000);
   if (/where/.test(q))                    return say(`We're at ${currentPlace()}.`);
-  if (/your name|who are you/.test(q))    return say(`I'm ${state.petName}, your companion!`);
+  if (/your name|who are you|what are you/.test(q)) return say(`I'm ${state.petName}, a shima enaga! A tiny snow fairy bird.`);
   if (/help|what can you/.test(q))        return say('Try: "tell me a joke", "where are we", "open explore", or "save this moment".', 7000);
-  if (/^(hi|hello|hey|yo)\b/.test(q))     return say("Hi there!");
+  if (/^(hi|hello|hey|yo)\b/.test(q))     return say("Hi there! *chirp*");
+  for (const p of PLACES) if (q.includes(p.name.toLowerCase())) return goTo(p);
   say("Hmm, I don't know that one yet. Ask me for a joke or where we are!");
 }
 $("#talk").addEventListener("submit", e => {
@@ -423,28 +430,24 @@ else $("#micBtn").addEventListener("click", () => {
   r.start();
 });
 
-/* ---------------- Panels ---------------- */
-const TITLES = { explore: "Explore", customize: "Customize", memories: "Memories", settings: "Settings" };
+/* ---------------- Menu panels ---------------- */
+const TITLES = { explore: "Explore", customize: "Customize", memories: "Memories" };
 const RENDER = {
-  explore: () => `<p class="hint">Pick a place and ${esc(state.petName)} will take you there.</p>` +
-    PLACES.map((p, i) => `<button class="item gesture" data-focusable data-action="go" data-i="${i}"><strong>${esc(p.name)}</strong><span>${esc(p.blurb)}</span></button>`).join(""),
+  explore: () => `<p class="hint">Pick a spot around campus and ${esc(state.petName)} will fly you there.</p>` +
+    PLACES.map(p => `<button class="item gesture ${p.id === currentScene() ? "current" : ""}" data-focusable data-action="go" data-id="${p.id}"><strong>${esc(p.name)}</strong><span>${esc(p.blurb)}</span></button>`).join(""),
   customize: () => `
     <label class="field">Companion name<input id="nameInput" class="gesture" data-focusable maxlength="16" value="${esc(state.petName)}"></label>
-    <div class="field">Color<div class="swatches">${COLORS.map(c =>
+    <div class="field">Feather color<div class="swatches">${COLORS.map(c =>
       `<button class="swatch gesture ${c === state.petColor ? "on" : ""}" style="--c:${c}" data-focusable data-action="color" data-c="${c}" aria-label="Color ${c}"></button>`).join("")}</div></div>`,
   memories: () => `<button class="item primary gesture" data-focusable data-action="save"><strong>Save this moment</strong><span>Remember where you are with ${esc(state.petName)}</span></button>` +
     (state.memories.length
-      ? state.memories.slice().reverse().map(m => `<button class="item gesture" data-focusable data-action="revisit" data-id="${m.id}"><strong>${esc(m.place)}</strong><span>${new Date(m.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></button>`).join("")
-      : `<p class="hint">No memories yet.</p>`),
-  settings: () => `
-    <button class="item gesture" data-focusable data-action="toggle-gestures"><strong>Hand gestures: ${state.gestures ? "On" : "Off"}</strong><span>Also: double-click the power button</span></button>
-    <button class="item gesture" data-focusable data-action="toggle-ar"><strong>AR visuals: ${state.ar ? "On" : "Paused"}</strong><span>Also: click the power button</span></button>
-    <button class="item gesture" data-focusable data-action="clear-memories"><strong>Clear memories</strong><span>${state.memories.length} saved</span></button>
-    <button class="item gesture" data-focusable data-action="change-key"><strong>Change Street View key</strong><span>Mockup setting</span></button>`
+      ? state.memories.slice().reverse().map(m => `<button class="item gesture" data-focusable data-action="revisit" data-id="${esc(m.id)}"><strong>${esc(m.place)}</strong><span>${new Date(m.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></button>`).join("")
+      : `<p class="hint">No memories yet.</p>`)
 };
 
 function openPanel(name) {
   if (!state.ar) return toast("AR is paused. Click the power button to resume.");
+  if (state.settings) closeSettings();
   state.panel = name;
   $("#panelTitle").textContent = TITLES[name];
   panelBody.innerHTML = RENDER[name]();
@@ -460,11 +463,12 @@ function closePanel() {
   setFocus(0);
 }
 function rerender() {
+  if (state.settings) { const f = state.focus; settingsBody.innerHTML = renderSettings(); setFocus(f); }
   if (!state.panel) return;
   const f = state.focus, top = panelBody.scrollTop;
   panelBody.innerHTML = RENDER[state.panel]();
   panelBody.scrollTop = top;
-  setFocus(f);
+  if (!state.settings) setFocus(f);
 }
 function syncMenu() {
   document.querySelectorAll(".menu [data-open]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.open === state.panel)));
@@ -475,13 +479,56 @@ $("#panelClose").addEventListener("click", closePanel);
 document.querySelectorAll("[data-scroll]").forEach(b =>
   b.addEventListener("click", () => panelBody.scrollBy({ top: +b.dataset.scroll * 120, behavior: "smooth" })));
 
-panelBody.addEventListener("click", e => {
+/* ---------------- Settings page ---------------- */
+const toggleRow = (action, label, sub, on) =>
+  `<button class="item toggle" role="switch" aria-checked="${on}" data-focusable data-action="${action}"><div><strong>${label}</strong><br><span>${sub}</span></div><div class="sw"></div></button>`;
+function renderSettings() {
+  return `
+    <section><h3>Display</h3>
+      ${toggleRow("toggle-ar", "AR visuals", "Also: click the power button", state.ar)}
+    </section>
+    <section><h3>Controls</h3>
+      ${toggleRow("toggle-gestures", "Hand gestures", "Also: double-click the power button", state.gestures)}
+    </section>
+    <section><h3>Companion</h3>
+      <button class="item" data-focusable data-action="reset-pet"><strong>Reset ${esc(state.petName)}</strong><span>Name back to ${DEFAULT_NAME}, white feathers</span></button>
+    </section>
+    <section><h3>Memories</h3>
+      <button class="item" data-focusable data-action="clear-memories"><strong>Clear memories</strong><span>${state.memories.length} saved</span></button>
+    </section>
+    <section><h3>Photo credits</h3>
+      <ul class="credits">${PLACES.map(p => `<li>${esc(p.name)}: ${esc(p.author)}, <a href="${esc(p.source)}" target="_blank" rel="noopener">${esc(p.license)}</a></li>`).join("")}</ul>
+    </section>`;
+}
+function openSettings() {
+  if (state.panel) closePanel();
+  state.settings = true;
+  settingsBody.innerHTML = renderSettings();
+  settingsPage.classList.remove("hidden");
+  settingsBody.scrollTop = 0;
+  $("#btnSettings").setAttribute("aria-pressed", "true");
+  setFocus(1);
+}
+function closeSettings() {
+  state.settings = false;
+  settingsPage.classList.add("hidden");
+  $("#btnSettings").setAttribute("aria-pressed", "false");
+  setFocus(0);
+}
+function toggleSettings() { state.settings ? closeSettings() : openSettings(); }
+$("#settingsClose").addEventListener("click", closeSettings);
+settingsPage.addEventListener("click", e => { if (e.target === settingsPage) closeSettings(); });
+
+/* ---------------- Actions ---------------- */
+function onAction(e) {
   const el = e.target.closest("[data-action]");
   if (el) act(el);
-});
+}
+panelBody.addEventListener("click", onAction);
+settingsBody.addEventListener("click", onAction);
 panelBody.addEventListener("input", e => {
   if (e.target.id === "nameInput") {
-    state.petName = e.target.value.trim() || "Pip";
+    state.petName = e.target.value.trim() || DEFAULT_NAME;
     store.set("petName", state.petName);
     applyState();
   }
@@ -489,35 +536,31 @@ panelBody.addEventListener("input", e => {
 
 function act(el) {
   switch (el.dataset.action) {
-    case "go": goTo(PLACES[+el.dataset.i]); break;
+    case "go": goTo(placeById(el.dataset.id)); break;
     case "color":
       state.petColor = el.dataset.c; store.set("petColor", state.petColor);
-      applyState(); rerender(); say("How do I look?"); break;
+      applyState(); rerender(); say("How do I look? *preens*"); break;
     case "save": saveMemory(); break;
     case "revisit": revisit(el.dataset.id); break;
     case "toggle-gestures": setGestures(!state.gestures); rerender(); break;
-    case "toggle-ar": setAR(!state.ar); break;
+    case "toggle-ar": setAR(!state.ar); rerender(); break;
+    case "reset-pet":
+      state.petName = DEFAULT_NAME; state.petColor = COLORS[0];
+      store.set("petName", state.petName); store.set("petColor", state.petColor);
+      applyState(); rerender(); say(`I'm ${DEFAULT_NAME} again!`); break;
     case "clear-memories": state.memories = []; store.set("memories", []); rerender(); toast("Memories cleared"); break;
-    case "change-key": store.del("gmapsKey"); location.reload(); break;
   }
 }
 
 function goTo(p) {
+  if (!p) return;
   closePanel();
-  if (state.demo || !sv) return say(`(Demo) Pretend we're at ${p.name}!`);
-  sv.getPanorama({ location: { lat: p.lat, lng: p.lng }, radius: 150, source: google.maps.StreetViewSource.OUTDOOR }, (data, status) => {
-    if (status !== "OK") return say("Hmm, I can't find street view there.");
-    panorama.setPano(data.location.pano);
-    panorama.setPov({ heading: p.heading || 0, pitch: 0 });
-    say(`Here we are: ${p.name}!`);
-  });
+  if (p.id === currentScene()) return say(`We're already at ${p.name}!`);
+  viewer.loadScene(p.id, p.pitch || 0, p.yaw || 0, 90);
+  setTimeout(() => say(`Here we are: ${p.name}!`), 800);
 }
 function saveMemory() {
-  const m = { id: Date.now().toString(36), time: Date.now(), place: currentPlace() };
-  if (panorama && !state.demo) {
-    m.pano = panorama.getPano();
-    m.pov = panorama.getPov();
-  }
+  const m = { id: Date.now().toString(36), time: Date.now(), scene: currentScene(), place: currentPlace(), yaw: viewer.getYaw(), pitch: viewer.getPitch() };
   state.memories.push(m);
   store.set("memories", state.memories);
   say("Saved! I'll remember this.");
@@ -527,15 +570,17 @@ function revisit(id) {
   const m = state.memories.find(x => x.id === id);
   if (!m) return;
   closePanel();
-  if (panorama && m.pano) { panorama.setPano(m.pano); if (m.pov) panorama.setPov(m.pov); }
+  if (!placeById(m.scene)) return say("Hmm, I can't find that place anymore.");
+  if (m.scene === currentScene()) viewer.lookAt(m.pitch, m.yaw, 90, 800);
+  else viewer.loadScene(m.scene, m.pitch, m.yaw, 90);
   say(`Remember ${m.place}?`);
 }
 
 /* ---------------- Wheel focus system ---------------- */
 function focusList() {
-  return state.panel
-    ? [...panel.querySelectorAll("[data-focusable]")]
-    : [...document.querySelectorAll(".menu [data-focusable]"), pet];
+  if (state.settings) return [...settingsPage.querySelectorAll("[data-focusable]")];
+  if (state.panel) return [...panel.querySelectorAll("[data-focusable]")];
+  return [...document.querySelectorAll(".menu [data-focusable]"), pet];
 }
 function setFocus(i) {
   document.querySelectorAll(".wheel-focus").forEach(e => e.classList.remove("wheel-focus"));
@@ -544,7 +589,7 @@ function setFocus(i) {
   state.focus = ((i % l.length) + l.length) % l.length;
   const el = l[state.focus];
   el.classList.add("wheel-focus");
-  if (state.panel) el.scrollIntoView({ block: "nearest" });
+  if (state.panel || state.settings) el.scrollIntoView({ block: "nearest" });
 }
 function ready(needAR = true) {
   if (!state.on) { toast("Glasses are off. Hold the power button."); return false; }
@@ -566,7 +611,9 @@ function wheelSelect() {
 }
 function wheelBack() {
   if (!ready()) return;
-  if (state.panel) closePanel(); else toast("Nothing to go back from");
+  if (state.settings) closeSettings();
+  else if (state.panel) closePanel();
+  else toast("Nothing to go back from");
 }
 $("#view").addEventListener("pointerdown", () => hud.classList.remove("wheel-mode"));
 
@@ -586,25 +633,26 @@ function pressTypes(el, { single, double, hold }) {
   });
 }
 
-function setAR(v) { state.ar = v; if (!v) closePanel(); applyState(); toast(v ? "AR visuals on" : "AR visuals paused"); }
+function closeOverlays() { if (state.panel) closePanel(); if (state.settings) closeSettings(); }
+function setAR(v) { state.ar = v; if (!v) closeOverlays(); applyState(); toast(v ? "AR visuals on" : "AR visuals paused"); }
 function setGestures(v) { state.gestures = v; applyState(); toast(v ? "Hand gestures on" : "Hand gestures off (use the wheel or voice)"); }
 function setPower(v) {
   state.on = v;
-  if (!v) closePanel();
+  if (!v) closeOverlays();
   applyState();
   toast(v ? "Glasses on" : "Glasses off. Hold power to turn on.");
-  if (v) setTimeout(() => say(`Welcome back! It's ${state.petName}.`), 400);
+  if (v) setTimeout(() => say(`Welcome back! It's ${state.petName}. Chirp!`), 400);
 }
 function setWorn(v) {
   state.worn = v;
-  if (!v) closePanel();
+  if (!v) closeOverlays();
   applyState();
   toast(v ? "Glasses on your head, features resumed" : "Wear sensor: glasses removed, features paused");
 }
 const powerClick = () => ready(false) && setAR(!state.ar);
 const powerDouble = () => ready(false) && setGestures(!state.gestures);
 const powerHold = () => state.worn ? setPower(!state.on) : toast("Put the glasses on first.");
-const settingsPress = () => ready() && (state.panel === "settings" ? closePanel() : openPanel("settings"));
+const settingsPress = () => ready() && toggleSettings();
 
 pressTypes($("#btnPower"), { single: powerClick, double: powerDouble, hold: powerHold });
 pressTypes($("#btnWheel"), { single: wheelSelect, double: wheelBack });
@@ -663,18 +711,12 @@ function applyState() {
 }
 function tick() { $("#clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
 
-function boot() {
-  applyState();
-  syncMenu();
-  tick(); setInterval(tick, 30000);
-  setInterval(wander, 5000);
-  setTimeout(() => say(`Hi! I'm ${state.petName}. Click me, or say "Hey ${state.petName}".`, 6000), 600);
-}
-
 /* ---------------- Start ---------------- */
 applyState();
-const key = getKey();
-if (key) loadMaps(key); else showKeyScreen();
+syncMenu();
+tick(); setInterval(tick, 30000);
+setInterval(wander, 5000);
+setTimeout(() => say(`Chirp! I'm ${state.petName}. Click me, or say "Hey ${state.petName}".`, 6000), 800);
 </script>
 </body>
 </html>
