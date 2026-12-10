@@ -15,20 +15,24 @@ No API keys or accounts needed. The panoramas are stored in `panos/` and shown w
 
 ## Features
 
-- **Apollo the companion:** hops around, talks in speech bubbles, can be renamed and given different feather colors.
-- **Talk / voice:** type or (in Chrome) speak commands such as "Hey Apollo, tell me a joke", "where are we", "open explore" or "save this moment".
-- **Explore** (top-left menu): fly to other panoramas around campus. Drag the view to look around.
-- **Memories:** save the current spot and view direction, and revisit it later.
-- **Settings page:** pops up when the settings button on the glasses is pressed, and closes when it's pressed again.
+The heads-up display follows the final paper prototype:
+
+- **Main menu (top left):** Suggest Places, Memories and Customize, stacked as small labels.
+- **Right-aligned lists:** every list (places, memories, souvenirs, settings) sits on the right, next to the wheel on the right arm. The item in focus grows into a larger card with details, and the others stay small. Each list's title sits above it. To go back, double-click the wheel on the glasses.
+- **Apollo the companion:** stays in a fixed corner by default so it never blocks your path (can be set to Free, moved to another corner, dragged, or resized in Settings). Wears souvenirs you unlock. Apollo doesn't talk or show text.
+- **Focus task 1, find a place to explore:** Suggest Places shows nearby spots ranked by My Interests. GO starts navigation with an AR path, a traditional arrow card, or Apollo walking ahead (Settings > Display > Navigation style). A Stop Trip button (with confirmation) is at the bottom right. Use the Trip simulator in the side panel to walk ahead or wander off route (you get a recalculating warning). On arrival you see "You've arrived!", a photo is saved to Memories, and themed souvenirs unlock.
+- **Focus task 2, feel accompanied:** Memories lists past trips with Go again and Find similar. Customize lets you preview and equip unlocked souvenirs on Apollo.
+- **Voice (simulated):** nothing shows in the lenses. Type what the wearer says in the Voice box in the side panel (or use the mic in Chrome). Try "Hey Apollo, I have 30 minutes" (a confirmation appears before places are suggested), "show my memories", or "call yourself Pip". Unknown requests show a short "not available yet" notice.
+- **Settings (settings button on the right arm):** Companion (name and wake word, proactivity, position and size), My Interests (add, edit, delete tags), Display (brightness, text size, navigation style, units), Language, Safety & Privacy.
 - **Glasses hardware:**
-  - Power button: click to pause/resume AR, double-click to toggle hand gestures, hold to power on/off.
-  - Scroll wheel: scroll to move the highlight, click to select, double-click to go back.
-  - Settings button: open/close the settings page.
+  - Power button (left): click to pause/resume AR, double-click to toggle hand gestures, hold to power on/off.
+  - Wheel (right): scroll to move through a list, click to select, double-click to go back.
+  - Settings button (right): open/close Settings.
   - Wear sensor: features pause when the glasses are taken off.
 
 ## Keyboard shortcuts
 
-`J`/`K` scroll · `Enter` select · `Esc` back · `P` pause AR · `G` gestures · `O` power · `S` settings
+`J`/`K` wheel · `Enter` select · `Esc` back · `S` settings · `P` pause AR · `G` gestures · `O` power · `/` talk · `W` walk ahead · `X` wander off route
 
 ## Adding your own photos
 
