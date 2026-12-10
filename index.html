@@ -563,7 +563,7 @@ function hintText() {
   if (S.hints === "never" || (S.hints === "opened" && Date.now() > hintUntil)) return "";
   return state.gestures ? "Tap or scroll the wheel to browse · click to select · double-click to go back" : "Scroll the wheel to browse · click to select · double-click to go back";
 }
-function moveFocus(d) { const t = topEntry(); if (!t) return; t.focus = clamp(t.focus + d, 0, t.items.length - 1); renderRail(); }
+function moveFocus(d) { const t = topEntry(); if (!t) return; const n = t.items.length; t.focus = ((t.focus + d) % n + n) % n; renderRail(); }
 function selectFocused() { const t = topEntry(); const it = t?.items[t.focus]; it && it.select && it.select(); }
 
 railEl.addEventListener("click", e => {
