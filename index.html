@@ -57,6 +57,11 @@
   .rail-head .crumb { font-size: .85em; font-weight: 400; color: var(--ink-2); white-space: normal; line-height: 1.3; margin-bottom: .15em; }
   .rail-head .crumb span { white-space: nowrap; }
   .rail-head .crumb .sep { opacity: .7; }
+  .rail-head .crumb .chev { color: var(--accent); font-weight: 700; margin-right: .3em; }
+  .rail-head .title[data-back] { cursor: pointer; transition: border-color .15s, transform .1s; }
+  .rail-head .title[data-back]:hover { border-color: var(--accent); }
+  .rail-head .title[data-back]:active { transform: scale(.97); }
+  .hud.no-gestures .rail-head .crumb .chev { display: none; }
   .rail-head .back { color: var(--ink-2); }
   .rail-sub { align-self: flex-end; font-size: .76em; color: #fff; background: rgba(20,24,32,.55); border-radius: 8px; padding: .2em .6em; text-align: right; }
   .rail-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding: 3px; margin: -3px; scrollbar-width: none; }
@@ -542,9 +547,11 @@ function renderRail() {
   top.focus = clamp(top.focus, 0, items.length - 1);
   const sub = v.sub ? v.sub() : "";
   const trail = rail.stack.slice(0, -1).map(e => e.view.title);
-  const crumb = trail.length ? `<nav class="crumb" aria-label="You are here">${trail.map(t => `<span>${esc(t)}</span>`).join(' <span class="sep" aria-hidden="true">›</span> ')}</nav>` : "";
+  const crumb = trail.length ? `<nav class="crumb" aria-label="You are here"><span class="chev" aria-hidden="true">‹</span>${trail.map(t => `<span>${esc(t)}</span>`).join(' <span class="sep" aria-hidden="true">›</span> ')}</nav>` : "";
+  // One level down or deeper, tapping the title capsule goes back one level (same as double-clicking the wheel)
+  const back = trail.length ? ` data-back role="button" aria-label="Back to ${esc(trail[trail.length - 1])}"` : "";
   railEl.innerHTML = `
-    <div class="rail-head"><div class="pill title">${crumb}<div class="cur">${esc(v.title)}</div></div></div>
+    <div class="rail-head"><div class="pill title"${back}>${crumb}<div class="cur">${esc(v.title)}</div></div></div>
     ${sub ? `<div class="rail-sub">${esc(sub)}</div>` : ""}
     <div class="rail-list">${items.map((it, i) => i === top.focus ? cardHTML(it, i) : pillHTML(it, i)).join("")}</div>`;
   railEl.classList.remove("hidden");
