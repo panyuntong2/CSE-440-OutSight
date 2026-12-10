@@ -53,7 +53,10 @@
   /* Right-aligned scrolling list (all lists in the prototype use this) */
   .rail { position: absolute; top: 50%; transform: translateY(-50%); right: 16px; width: 15.5em; max-height: calc(100% - 160px); display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
   .rail-head { display: flex; justify-content: flex-end; gap: 6px; }
-  .rail-head .title { font-weight: 700; cursor: default; background: #fff; white-space: nowrap; }
+  .rail-head .title { font-weight: 700; cursor: default; background: #fff; white-space: nowrap; max-width: 100%; }
+  .rail-head .crumb { font-size: .85em; font-weight: 400; color: var(--ink-2); white-space: normal; line-height: 1.3; margin-bottom: .15em; }
+  .rail-head .crumb span { white-space: nowrap; }
+  .rail-head .crumb .sep { opacity: .7; }
   .rail-head .back { color: var(--ink-2); }
   .rail-sub { align-self: flex-end; font-size: .76em; color: #fff; background: rgba(20,24,32,.55); border-radius: 8px; padding: .2em .6em; text-align: right; }
   .rail-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding: 3px; margin: -3px; scrollbar-width: none; }
@@ -538,8 +541,10 @@ function renderRail() {
   if (top.focus == null) top.focus = v.startFocus ? Math.max(0, v.startFocus()) : 0;
   top.focus = clamp(top.focus, 0, items.length - 1);
   const sub = v.sub ? v.sub() : "";
+  const trail = rail.stack.slice(0, -1).map(e => e.view.title);
+  const crumb = trail.length ? `<nav class="crumb" aria-label="You are here">${trail.map(t => `<span>${esc(t)}</span>`).join(' <span class="sep" aria-hidden="true">›</span> ')}</nav>` : "";
   railEl.innerHTML = `
-    <div class="rail-head"><span class="pill title">${esc(v.title)}</span></div>
+    <div class="rail-head"><div class="pill title">${crumb}<div class="cur">${esc(v.title)}</div></div></div>
     ${sub ? `<div class="rail-sub">${esc(sub)}</div>` : ""}
     <div class="rail-list">${items.map((it, i) => i === top.focus ? cardHTML(it, i) : pillHTML(it, i)).join("")}</div>`;
   railEl.classList.remove("hidden");
@@ -714,13 +719,21 @@ V.spot = () => Object.assign(choiceView("spot", "Set fixed position", "spot", [
 V.size = () => choiceView("size", "Size", "size", [{ v: "s", label: "Small" }, { v: "m", label: "Medium" }, { v: "l", label: "Large" }]);
 
 V.interests = () => ({
-  id: "interests", title: "My Interests", sub: () => activeTags().join(", ") || "No tags yet",
+  id: "interests", title: "My Interests",
   items: () => [
     { label: "Add tag", right: "+", cta: "Open", card: () => `<p class="meta">Tags shape what Suggest Places shows you</p>`, select: () => pushView(V.addTag()) },
-    { label: "Edit tags", right: `${state.tags.length} ›`, cta: "Open", card: () => `<p class="meta">Turn tags on or off, or delete them</p>`, select: () => pushView(V.editTags()) },
+    { label: "Edit tags", right: "›", cta: "Open", select: () => pushView(V.editTags()), card: tagSummary },
     toggleItem("Learn from my trips", "learn", "Add tags automatically based on places you visit")
   ]
 });
+/* Edit tags card: active tags as a list (max 4 shown), plus how many are off */
+function tagSummary() {
+  if (!state.tags.length) return `<p class="meta">No tags yet</p>`;
+  const on = activeTags(), off = state.tags.length - on.length, shown = on.slice(0, 4);
+  const list = shown.length ? `<ul class="sublist">${shown.map(t => `<li>${esc(t)}</li>`).join("")}${on.length > 4 ? `<li>${on.length - 4} more</li>` : ""}</ul>` : "";
+  const note = !on.length ? "All tags are turned off" : off ? `${off} turned off` : "";
+  return list + (note ? `<p class="meta">${note}</p>` : "");
+}
 const saveTags = () => store.set("tags", state.tags);
 V.addTag = () => ({
   id: "addtag", title: "Add tag",
