@@ -29,6 +29,7 @@
   .view { position: relative; flex: 1; overflow: hidden; background: #111; }
   #pano { position: absolute; inset: 0; }
   #pano .pnlm-load-box { z-index: 2; }
+  #pano.swapping .pnlm-load-box { display: none !important; }
   #pano .pnlm-panorama-info { display: none !important; }
 
   /* ================= What the wearer sees ================= */
@@ -114,9 +115,13 @@
     cursor: pointer; background: none; border: 0; padding: 0; touch-action: none; }
   .pet.pos-bc { left: calc(50% - 42px); }
   .pet.pos-br { left: calc(100% - 120px); }
-  .hud.nav-traditional .pet { left: calc(50% - 42px) !important; }
-  .hud.nav-guide .pet { left: calc(50% - 42px) !important; bottom: 150px !important; }
-  .pet.dragging { transition: none; }
+  .pet.dragging, .pet.anchored { transition: none; }
+  .pet.anchored.offscreen { visibility: hidden; }
+  .pet .bubble { scale: var(--inv, 1); transform-origin: bottom center; }
+  .pet.anchor-left .bubble { transform-origin: bottom left; }
+  .pet.anchor-right .bubble { transform-origin: bottom right; }
+  .pet.leap .bird { animation: leap .7s ease-out; }
+  @keyframes leap { 0% { translate: 0 0; } 35% { translate: 0 -26px; } 60% { translate: 0 0; } 78% { translate: 0 -8px; } 100% { translate: 0 0; } }
   .pet.drag-ready .bird { outline: 2px dashed #fff; outline-offset: 8px; border-radius: 50%; }
   .bird { position: relative; width: 84px; height: 76px; animation: hop 2.2s ease-in-out infinite; }
   .pet.flip .bird-inner { transform: scaleX(-1); }
@@ -154,14 +159,52 @@
     font-weight: 700; border-radius: 10px; padding: .3em .8em; font-size: .95em; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
 
   /* Navigation */
-  .path-svg { position: absolute; left: 0; right: 0; bottom: 0; height: 58%; width: 100%; display: none; }
-  .path-svg path { fill: rgba(255,255,255,.6); stroke: var(--accent); stroke-width: 3; transition: d .8s ease; }
-  .hud.nav-path .path-svg { display: block; }
-  .nav-card { position: absolute; left: 16px; bottom: 76px; display: none; align-items: center; gap: .7em; padding: .7em .9em; border-radius: 14px; cursor: default; }
-  .nav-card svg { width: 2.6em; height: 2.6em; flex: none; }
-  .nav-card strong { display: block; font-size: 1.05em; }
-  .nav-card span { color: var(--ink-2); font-size: .9em; }
+  /* AR overlay: drawn in world space each frame (see the AR section in the script) */
+  .ar-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: none; }
+  .hud.trip .ar-layer { display: block; }
+  .ar-layer .chev { fill: #fff; }
+  .ar-layer .step { fill: #fff; }
+  .ar-anchor { position: absolute; left: 0; top: 0; display: none; pointer-events: none; will-change: transform; }
+  .ar-anchor.on { display: block; }
+  .dest-pin { transform-origin: 50% 100%; }
+  .dest-pin .pin-wrap { display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); animation: bob 2.4s ease-in-out infinite; }
+  .dest-pin .tag { background: #fff; border: 2px solid var(--accent); border-radius: 12px; padding: .3em .7em; font-weight: 700; font-size: .92em; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); text-align: center; line-height: 1.25; }
+  .dest-pin .tag small { display: block; font-weight: 500; color: var(--ink-2); font-size: .85em; }
+  .dest-pin svg { width: 30px; height: 40px; margin-top: 4px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+  .dest-pin .stem { width: 2px; height: 22px; background: linear-gradient(#fff, rgba(255,255,255,0)); }
+  .dest-pin.land .pin-wrap { animation: land .7s ease-out; }
+  @keyframes bob { 50% { translate: 0 -6px; } }
+  @keyframes land { 0% { scale: 1; } 40% { scale: 1.35; } 100% { scale: 1; } }
+  .turn-sign .disc { transform: translate(-50%, -50%); width: 48px; height: 48px; border-radius: 50%; background: var(--accent); border: 3px solid #fff;
+    display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  .turn-sign svg { width: 26px; height: 26px; }
+  .turn-sign.left svg { transform: scaleX(-1); }
+  .edge { position: absolute; top: 42%; display: none; align-items: center; gap: .45em; background: var(--card); border: 1.5px solid var(--line); border-radius: 999px;
+    padding: .35em .75em; font-size: .88em; font-weight: 600; box-shadow: 0 3px 10px rgba(0,0,0,.2); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); white-space: nowrap; }
+  .edge.on { display: flex; }
+  .edge.left { left: 12px; } .edge.right { right: 12px; flex-direction: row-reverse; }
+  .edge .arw { color: var(--accent); font-size: 1.3em; line-height: 1; animation: nudge 1.2s ease-in-out infinite; }
+  .edge.left .arw { --n: -4px; } .edge.right .arw { --n: 4px; }
+  .edge .say { font-weight: 400; max-width: 14em; white-space: normal; }
+  .edge .say:empty { display: none; }
+  #petEdge { top: 56%; }
+  #petEdge .mini-bird { width: 1.4em; height: 1.2em; border-radius: 50% 50% 46% 46%; background: #fff; border: 1.5px solid #3a3540; flex: none; }
+  @keyframes nudge { 50% { translate: var(--n) 0; } }
+  .nav-card { position: absolute; left: 16px; bottom: 16px; display: none; flex-direction: column; justify-content: space-between; gap: .3em;
+    width: 10em; aspect-ratio: 1; padding: .7em; border-radius: 16px; cursor: default; box-sizing: border-box; }
+  .nav-card .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .nav-card .turn svg { width: 3.2em; height: 3.2em; display: block; }
+  .nav-card .txt { min-width: 0; }
+  .nav-card strong { display: block; font-size: 1.05em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-card span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink-2); font-size: .85em; line-height: 1.25; }
+  .nav-card .bar { margin-top: .4em; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .nav-card .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  .nav-card .compass { width: 2em; height: 2em; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; flex: none; }
+  .nav-card .compass svg { width: 1.3em; height: 1.3em; }
   .hud.nav-traditional .nav-card { display: flex; }
+  .hud.nav-traditional .pet.pos-bl { bottom: calc(16px + 9em + 16px); }
+  .hud.trip + .toast { top: 130px; }
   .trip-bar { position: absolute; right: 16px; bottom: 16px; display: none; gap: 6px; align-items: center; }
   .hud.trip .trip-bar { display: flex; }
   .trip-bar .eta { cursor: default; }
@@ -233,7 +276,26 @@
     <!-- What the wearer sees through the lenses -->
     <div class="hud" id="hud">
       <div class="layer" id="layer">
-        <svg class="path-svg" id="navPath" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path id="navPathD" d=""/></svg>
+        <svg class="ar-layer" id="arLayer" aria-hidden="true">
+          <defs>
+            <linearGradient id="ribbonGrad" gradientUnits="userSpaceOnUse"></linearGradient>
+            <linearGradient id="lineGrad" gradientUnits="userSpaceOnUse"></linearGradient>
+            <filter id="arGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+          </defs>
+          <path id="ribbonGlow" filter="url(#arGlow)" fill="url(#ribbonGrad)" opacity=".7"/>
+          <path id="ribbon" fill="url(#ribbonGrad)"/>
+          <path id="ribbonLine" fill="url(#lineGrad)"/>
+          <g id="arChevrons"></g>
+          <g id="arSteps"></g>
+        </svg>
+        <div class="ar-anchor turn-sign" id="turnSign"><div class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20 V12 a4 4 0 0 1 4 -4 H18 M14 4 L18 8 L14 12"/></svg></div></div>
+        <div class="ar-anchor dest-pin" id="destPin"><div class="pin-wrap">
+          <div class="tag" id="destTag"></div>
+          <svg viewBox="0 0 30 40"><path d="M15 39 C15 39 2 23 2 14 a13 13 0 0 1 26 0 C28 23 15 39 15 39 Z" fill="#e5484d" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>
+          <div class="stem"></div>
+        </div></div>
+        <div class="edge" id="destEdge"><span class="arw"></span><span id="destEdgeTxt"></span></div>
+        <div class="edge" id="petEdge"><span class="arw"></span><span class="mini-bird"></span><span class="say" id="petEdgeSay"></span></div>
 
         <nav class="menu interactive" id="menu" aria-label="Main menu">
           <button class="pill gesture" data-open="places">Suggest Places</button>
@@ -262,6 +324,7 @@
             <div class="blush l"></div><div class="blush r"></div>
             <div id="accSlot"></div>
           </div></div>
+          <div class="bubble" id="bubble" role="status"></div>
           <div class="arrived hidden" id="arrived">You've arrived!</div>
         </button>
 
@@ -341,15 +404,18 @@
 <script>
 /* ================= CONFIG ================= */
 // Panoramas in panos/ (equirectangular). For a partial panorama set haov/vaov. walk = minutes on foot from campus.
+// Trips that start here head down routeYaw (degrees, along open ground in the photo), then turn by `turn` degrees (+ right, − left).
+// horizon: where the real horizon sits in the photo (degrees, − = below the middle); eye: camera height in meters (default 1.6).
+// Both only tune where AR graphics land on the ground.
 const PLACES = [
   { id: "reactor", name: "More Hall Annex", blurb: "Old UW nuclear reactor building", walk: 4, tags: ["Architecture", "History"],
-    file: "panos/uw-reactor-building.jpg", haov: 180, vaov: 91, yaw: 0,
+    file: "panos/uw-reactor-building.jpg", haov: 180, vaov: 91, yaw: 0, routeYaw: 30, turn: 30,
     author: "Joe Mabel", license: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:U_of_Washington_Nuclear_Reactor_Building_pano_01.jpg" },
   { id: "methodist", name: "University Temple", blurb: "Quiet church across from campus", walk: 9, tags: ["Architecture", "Quiet places"],
-    file: "panos/university-methodist-temple.jpg", haov: 180, vaov: 95, yaw: 0,
+    file: "panos/university-methodist-temple.jpg", haov: 180, vaov: 95, yaw: 0, routeYaw: 45, turn: -45,
     author: "Joe Mabel", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Seattle_-_University_Methodist_Temple_pano_01.jpg" },
   { id: "wilsonian", name: "The Ave", blurb: "Cafés and shops on University Way", walk: 12, tags: ["Food & cafés", "Shopping"],
-    file: "panos/wilsonian-the-ave.jpg", haov: 180, vaov: 92, yaw: 0,
+    file: "panos/wilsonian-the-ave.jpg", haov: 180, vaov: 92, yaw: 0, routeYaw: 75, turn: -45, horizon: -16, eye: 3,
     author: "Joe Mabel", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Seattle_-_Wilsonian_pano_01.jpg" }
 ];
 const DEFAULT_NAME = "Apollo";
@@ -424,8 +490,8 @@ const flatViewer = () => {
   el.style.cssText += ";background-size:cover;background-position:center";
   const show = id => { scene = id; el.style.backgroundImage = `url('${FLAT_PHOTOS[id] || placeById(id).file}')`; };
   show(scene);
-  return { getScene: () => scene, getYaw: () => 0, getPitch: () => 0, on: (e, f) => { cb = f; },
-    loadScene: id => { show(id); cb && cb(id); }, lookAt: () => {} };
+  return { getScene: () => scene, getYaw: () => 0, getPitch: () => 0, getHfov: () => 90, on: (e, f) => { if (e === "scenechange") cb = f; },
+    loadScene: id => { show(id); cb && cb(id); }, lookAt: () => {}, setHfov: () => {} };
 };
 if (!window.pannellum) PLACES.forEach(p => { if (FLAT_PHOTOS[p.id]) p.file = FLAT_PHOTOS[p.id]; });
 const viewer = !window.pannellum ? flatViewer() : pannellum.viewer("pano", {
@@ -440,6 +506,67 @@ function showCredit(id) {
 showCredit(PLACES[0].id);
 const currentScene = () => viewer.getScene();
 const currentPlace = () => (placeById(currentScene()) || {}).name || "somewhere on campus";
+
+/* The photos only cover the front 180°. Mirror each half outward to make a seamless 360°
+   (the seams at ±90° and ±180° line up pixel for pixel). The mirrored back half is softened and
+   dimmed so it reads as peripheral vision and its flipped signs aren't readable. */
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+let panoMax = 0;
+function maxPanoWidth() {   // Pannellum accepts equirectangular images up to 2 × the GPU's max texture size
+  if (!panoMax) try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    panoMax = 2 * gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch (e) { panoMax = 8192; }
+  return panoMax;
+}
+async function mirrorPano(src) {
+  const img = await loadImg(src);
+  const k = Math.min(1, maxPanoWidth() / (img.width * 2));
+  const w = Math.round(img.width * k), h = Math.round(img.height * k), W = 2 * w, hw = img.width / 2;
+  const mk = (cw, ch) => Object.assign(document.createElement("canvas"), { width: cw, height: ch });
+  const sharp = mk(W, h), sc = sharp.getContext("2d");
+  sc.drawImage(img, w / 2, 0, w, h);
+  sc.save(); sc.translate(w / 2, 0); sc.scale(-1, 1); sc.drawImage(img, 0, 0, hw, img.height, 0, 0, w / 2, h); sc.restore();
+  sc.save(); sc.translate(W, 0); sc.scale(-1, 1); sc.drawImage(img, hw, 0, hw, img.height, 0, 0, w / 2, h); sc.restore();
+  // Soft copy: shrink and scale back up in steps (a smooth blur that works in every browser)
+  let soft = sharp;
+  const sizes = [2, 4, 8, 16, 8, 4, 2].map(d => [Math.round(W / d), Math.round(h / d)]);
+  for (const [cw, ch] of sizes) { const c = mk(cw, ch); c.getContext("2d").drawImage(soft, 0, 0, cw, ch); if (soft !== sharp) soft.width = 0; soft = c; }
+  const out = mk(W, h), oc = out.getContext("2d");
+  oc.drawImage(soft, 0, 0, W, h); soft.width = 0;
+  oc.globalCompositeOperation = "saturation"; oc.fillStyle = "rgba(128,128,128,.55)"; oc.fillRect(0, 0, W, h);
+  oc.globalCompositeOperation = "source-over"; oc.fillStyle = "rgba(14,18,28,.28)"; oc.fillRect(0, 0, W, h);
+  // Keep the real front sharp, fading into the soft copy past each edge
+  const g = sc.createLinearGradient(0, 0, W, 0);
+  [[0, 0], [.17, 0], [.25, 1], [.75, 1], [.83, 0], [1, 0]].forEach(([o, a]) => g.addColorStop(o, `rgba(0,0,0,${a})`));
+  sc.globalCompositeOperation = "destination-in"; sc.fillStyle = g; sc.fillRect(0, 0, W, h);
+  oc.drawImage(sharp, 0, 0);
+  const blob = await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error("toBlob failed")), "image/jpeg", .9));
+  sharp.width = out.width = 0;
+  return URL.createObjectURL(blob);
+}
+// Start after the first photo is on screen so the work doesn't slow it down
+const extendPanos = async () => {
+  const first = currentScene();
+  for (const p of [placeById(first), ...PLACES.filter(p => p.id !== first)]) {
+    if (!p.haov || p.haov >= 360) continue;
+    let url;
+    try { url = await mirrorPano(p.file); } catch (e) { console.warn(`Couldn't extend ${p.name} to 360° (opened from file://?)`, e); return; }
+    viewer.addScene(p.id, Object.assign({}, scenes[p.id], { panorama: url, haov: 360 }));
+    // Swap the scene on screen for its 360° version; the front half is identical, so the crossfade is invisible
+    if (currentScene() === p.id) {
+      const swap = () => {
+        if (currentScene() !== p.id) return;
+        $("#pano").classList.add("swapping");
+        viewer.on("load", function done() { viewer.off("load", done); $("#pano").classList.remove("swapping"); });
+        viewer.loadScene(p.id, "same", "same", "same");
+      };
+      if (viewer.isLoaded()) swap(); else viewer.on("load", function once() { viewer.off("load", once); swap(); });
+    }
+  }
+};
+if (window.pannellum) viewer.isLoaded() ? extendPanos() : viewer.on("load", function once() { viewer.off("load", once); extendPanos(); });
 
 /* ---------------- Helpers ---------------- */
 function fmtDist(m) {
@@ -456,7 +583,7 @@ const souvSvg = (s, cls = "", style = "") => `<svg class="${cls}" style="${style
 const fmtDate = (t, long) => new Date(t).toLocaleDateString([], long ? { month: "long", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
 
 /* ---------------- Companion ---------------- */
-// The companion doesn't speak or show text. say() is kept as a no-op so callers stay simple.
+// The companion doesn't speak or show text, except while guiding a trip (see guideSay). say() is kept as a no-op so callers stay simple.
 function say() {}
 function anchorBubble() {
   const r = pet.getBoundingClientRect(), v = $("#view").getBoundingClientRect();
@@ -771,7 +898,7 @@ V.tagActions = t => ({
 
 const NAV_ILLU = {
   traditional: '<svg class="illu" viewBox="0 0 160 56"><rect x="4" y="4" width="48" height="48" rx="9" fill="#fff" stroke="#1d2433" stroke-width="2"/><path d="M20 42 V26 H36 M30 20 L36 26 L30 32" stroke="#1d2433" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="26" font-size="13" font-weight="700" fill="#1d2433">Turn right</text><text x="62" y="42" font-size="12" fill="#5b6475">in 50 ft</text></svg>',
-  path: '<svg class="illu" viewBox="0 0 160 56"><rect width="160" height="56" rx="8" fill="#cfe3f5"/><rect y="26" width="160" height="30" fill="#9cc58a"/><path d="M50 56 C66 44 76 36 80 26 L86 26 C90 36 104 46 120 56 Z" fill="#fff" stroke="#1f7aec" stroke-width="2"/></svg>',
+  path: '<svg class="illu" viewBox="0 0 160 56"><rect width="160" height="56" rx="8" fill="#cfe3f5"/><rect y="26" width="160" height="30" fill="#9cc58a"/><path d="M56 56 C70 44 77 35 79 27 L83 27 C86 35 96 44 110 56 Z" fill="#1f7aec" fill-opacity=".5"/><path d="M74 51 L83 46 L92 51 M77 41 L83 37.5 L89 41 M79.5 33 L83 31 L86.5 33" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M81 26 C81 26 76.5 20.5 76.5 17.5 a4.5 4.5 0 0 1 9 0 C85.5 20.5 81 26 81 26 Z" fill="#e5484d" stroke="#fff" stroke-width="1.2"/></svg>',
   guide: '<svg class="illu" viewBox="0 0 160 56"><rect width="160" height="56" rx="8" fill="#cfe3f5"/><rect y="30" width="160" height="26" fill="#9cc58a"/><ellipse cx="80" cy="36" rx="14" ry="13" fill="#fff" stroke="#3a3540"/><circle cx="75" cy="34" r="1.8"/><circle cx="85" cy="34" r="1.8"/><rect x="96" y="8" width="56" height="18" rx="6" fill="#fff"/><text x="101" y="21" font-size="10" fill="#1d2433">Follow me!</text></svg>'
 };
 V.display = () => ({
@@ -793,10 +920,10 @@ V.brightness = () => ({
 });
 V.textSize = () => choiceView("textsize", "Text size", "textSize", [{ v: "s", label: "Small" }, { v: "m", label: "Medium" }, { v: "l", label: "Large" }, { v: "xl", label: "Extra large" }]);
 V.navStyle = () => choiceView("navstyle", "Navigation style", "nav", [
-  { v: "traditional", label: "Traditional", card: NAV_ILLU.traditional, desc: "Arrow card with the next turn" },
-  { v: "path", label: "AR path", card: NAV_ILLU.path, desc: "A path drawn on the ground" },
-  { v: "guide", label: "Companion guide", card: NAV_ILLU.guide, desc: "Your companion walks ahead of you" }
-], () => { if (state.trip) renderTrip(); toast("Navigation style updated"); });
+  { v: "traditional", label: "Traditional", card: NAV_ILLU.traditional, desc: "Square tile in the bottom-left with the next turn" },
+  { v: "path", label: "AR path", card: NAV_ILLU.path, desc: "A glowing path on the ground, with a pin on the destination" },
+  { v: "guide", label: "Companion guide", card: NAV_ILLU.guide, desc: "Your companion walks ahead and tells you where to go" }
+], () => { if (state.trip) renderTrip(true); toast("Navigation style updated"); });
 V.units = () => choiceView("units", "Units", "units", [{ v: "imperial", label: "Imperial", desc: "feet, miles" }, { v: "metric", label: "Metric", desc: "meters, kilometers" }]);
 V.hints = () => choiceView("hints", "Hints", "hints", [
   { v: "always", label: "Always", desc: "Always show control tips" },
@@ -827,62 +954,201 @@ document.querySelectorAll("#menu [data-open]").forEach(b => b.addEventListener("
 }));
 
 /* ---------------- Trips ---------------- */
-const STEPS = [
-  { text: "Head straight", d: 60, turn: "straight", guide: "Follow me, straight ahead!" },
-  { text: "Turn right", d: 15, turn: "right", guide: "We turn right soon!" },
-  { text: "Almost there", d: 10, turn: "straight", guide: "It's just ahead!" }
-];
-const PATHS = {
-  straight: "M400 600 C 450 420, 478 260, 492 90 L 508 90 C 522 260, 550 420, 600 600 Z",
-  right: "M400 600 C 450 430, 520 300, 760 230 L 772 250 C 580 320, 540 430, 600 600 Z"
-};
+/* The route is laid out on the ground in meters, starting at your feet: x to the right, z straight ahead.
+   Head straight, then turn onto a side street. The corner is rounded so the path flows. */
+const D2R = Math.PI / 180, NEAR = 0.25, SVGNS = "http://www.w3.org/2000/svg";
+let EYE = 1.6;   // camera height above the ground in meters (per photo, see PLACES.eye)
+function buildRoute(turnDeg = 50) {
+  const cz = 58, turn = turnDeg * D2R, leg = 27, R = 6, T = R * Math.tan(Math.abs(turn) / 2);
+  const p0 = { x: 0, z: cz - T }, p2 = { x: Math.sin(turn) * T, z: cz + Math.cos(turn) * T };
+  const pts = [{ x: 0, z: 0 }];
+  for (let k = 0; k <= 12; k++) { const u = k / 12, v = 1 - u; pts.push({ x: u * u * p2.x, z: v * v * p0.z + 2 * v * u * cz + u * u * p2.z }); }
+  pts.push({ x: Math.sin(turn) * leg, z: cz + Math.cos(turn) * leg });
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  return { pts, cum, len: cum[cum.length - 1], turnAt: (cum[1] + cum[13]) / 2, corner: { x: 0, z: cz }, dir: turnDeg < 0 ? "left" : "right" };
+}
+let ROUTE = buildRoute();
+const STOPS = [42, 66];  // where each "Walk ahead" takes you; the last one goes to the destination
+// Point and direction (unit tangent tx, tz) at distance s along the route
+function routeAt(s) {
+  s = clamp(s, 0, ROUTE.len);
+  let i = ROUTE.cum.findIndex(c => c >= s); if (i < 1) i = 1;
+  const a = ROUTE.pts[i - 1], b = ROUTE.pts[i], seg = ROUTE.cum[i] - ROUTE.cum[i - 1] || 1, u = (s - ROUTE.cum[i - 1]) / seg;
+  return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, tx: (b.x - a.x) / seg, tz: (b.z - a.z) / seg };
+}
+// A point u meters along the route direction and v meters to its right, from a route point a
+const offset = (a, u, v) => [a.x + a.tx * u + a.tz * v, a.z + a.tz * u - a.tx * v];
+
+/* Projection: the same rectilinear math Pannellum uses for its hotspots, so AR graphics stay glued
+   to the photo as you drag the view. World yaw is turned by the trip heading H, so the route points
+   down the street in the photo. */
+let cam = null;
+function setCam(pos, H, hz = 0) {
+  const r = $("#view").getBoundingClientRect();
+  const y = (viewer.getYaw() - H) * D2R, p = (viewer.getPitch() - hz) * D2R, hf = viewer.getHfov() * D2R;
+  cam = { x: pos.x, z: pos.z, cy: Math.cos(y), sy: Math.sin(y), cp: Math.cos(p), sp: Math.sin(p), W: r.width, H: r.height, f: r.width / 2 / Math.tan(hf / 2) };
+}
+function toCam(x, y, z) {
+  const dx = x - cam.x, dz = z - cam.z, cx = dx * cam.cy - dz * cam.sy, z1 = dx * cam.sy + dz * cam.cy;
+  return [cx, y * cam.cp - z1 * cam.sp, y * cam.sp + z1 * cam.cp];
+}
+const toScreen = c => [cam.W / 2 + cam.f * c[0] / c[2], cam.H / 2 - cam.f * c[1] / c[2]];
+function project(x, y, z) {
+  const c = toCam(x, y, z);
+  return { c, d: Math.hypot(...c), front: c[2] > NEAR, s: c[2] > NEAR ? toScreen(c) : null };
+}
+const onScreen = (p, m = 24) => p.front && p.s[0] > m && p.s[0] < cam.W - m && p.s[1] > -m && p.s[1] < cam.H + m;
+// Clip a camera-space polygon to the near plane (Sutherland–Hodgman, one plane)
+function clipNear(pts) {
+  const out = [];
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length], ain = a[2] >= NEAR, bin = b[2] >= NEAR;
+    if (ain) out.push(a);
+    if (ain !== bin) { const k = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, NEAR]); }
+  });
+  return out;
+}
+// SVG path for a polygon lying on the ground
+function groundD(pts) {
+  const c = clipNear(pts.map(([x, z]) => toCam(x, -EYE, z)));
+  return c.length < 3 ? "" : "M" + c.map(p => toScreen(p).map(v => v.toFixed(1)).join(" ")).join("L") + "Z";
+}
+function ribbonPts(from, to, hw, step = .75) {
+  const L = [], R = [];
+  for (let s = from; ; s = Math.min(to, s + step)) {
+    const a = routeAt(s); L.push(offset(a, 0, -hw)); R.push(offset(a, 0, hw));
+    if (s >= to) break;
+  }
+  return L.concat(R.reverse());
+}
+function pool(g, n, attrs) {
+  while (g.children.length < n) { const e = document.createElementNS(SVGNS, "path"); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); g.appendChild(e); }
+  return [...g.children];
+}
+// Fade a gradient with distance along the route by stretching it between two projected route points
+function setGrad(id, near, far, color, stops) {
+  const g = document.getElementById(id), a = project(near[0], -EYE, near[1]), b = project(far[0], -EYE, far[1]);
+  let p = [cam.W / 2, cam.H], q = [cam.W / 2, cam.H / 2];
+  if (a.front && b.front && Math.hypot(a.s[0] - b.s[0], a.s[1] - b.s[1]) > 4) { p = a.s; q = b.s; }
+  [["x1", p[0]], ["y1", p[1]], ["x2", q[0]], ["y2", q[1]]].forEach(([k, v]) => g.setAttribute(k, v.toFixed(1)));
+  while (g.children.length < stops.length) g.appendChild(document.createElementNS(SVGNS, "stop"));
+  stops.forEach(([o, a], i) => { const s = g.children[i]; s.setAttribute("offset", o); s.setAttribute("stop-color", color); s.setAttribute("stop-opacity", a); });
+}
+
+/* Simple tweens on trip values (s = meters walked, off = meters off route) */
+const ease = p => p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+function tween(o, key, to, dur, done) { (o.tw = o.tw || {})[key] = { from: o[key], to, t0: performance.now(), dur, done }; }
+function stepTweens(o, now) {
+  for (const k in o.tw || {}) {
+    const w = o.tw[k], p = clamp((now - w.t0) / w.dur, 0, 1);
+    o[k] = w.from + (w.to - w.from) * ease(p);
+    if (p === 1) { delete o.tw[k]; w.done && w.done(); }
+  }
+}
+
 const ARROWS = {
   straight: '<svg viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="#1d2433" stroke-width="2"/><path d="M20 32 V9 M12 16 L20 8 L28 16" stroke="#1d2433" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  right: '<svg viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="#1d2433" stroke-width="2"/><path d="M14 32 V18 H30 M24 12 L30 18 L24 24" stroke="#1d2433" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  right: '<svg viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="#1d2433" stroke-width="2"/><path d="M14 32 V18 H30 M24 12 L30 18 L24 24" stroke="#1d2433" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  left: '<svg viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="#1d2433" stroke-width="2"/><path d="M26 32 V18 H10 M16 12 L10 18 L16 24" stroke="#1d2433" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  dest: '<svg viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="#1d2433" stroke-width="2"/><path d="M20 33 C20 33 11 23 11 17 a9 9 0 0 1 18 0 C29 23 20 33 20 33 Z" fill="#e5484d"/><circle cx="20" cy="17" r="3.4" fill="#fff"/></svg>'
 };
+// What to do next, from where you are on the route (shared by all three navigation styles)
+function navInfo(t) {
+  const toTurn = ROUTE.turnAt - t.s, rem = ROUTE.len - t.s;
+  if (toTurn > 25) return { icon: "straight", title: "Head straight", sub: `Turn ${ROUTE.dir} in ${fmtDist(toTurn)}` };
+  if (toTurn > -3) return { icon: ROUTE.dir, title: `Turn ${ROUTE.dir}`, sub: `in ${fmtDist(Math.max(0, toTurn))}` };
+  return { icon: "dest", title: `${t.p.name} ahead`, sub: `in ${fmtDist(rem)}` };
+}
+function guideLine(t) {
+  const toTurn = ROUTE.turnAt - t.s;
+  if (toTurn > 25) return `Straight ahead for ${fmtDist(toTurn)}, then we turn ${ROUTE.dir}.`;
+  if (toTurn > -3) return `We turn ${ROUTE.dir} in ${fmtDist(Math.max(0, toTurn))}. Stay with me!`;
+  return `Almost there! ${t.p.name} is just ahead.`;
+}
+const minsLeft = t => Math.max(1, Math.round(t.p.walk * (ROUTE.len - t.s) / ROUTE.len));
+
+/* Apollo speaks only while guiding a trip (Companion guide). Everywhere else it stays quiet. */
+let bubbleT;
+function guideSay(text, ms = 4500) {
+  if (!state.trip || S.nav !== "guide") return;
+  bubble.textContent = text; $("#petEdgeSay").textContent = text;
+  bubble.classList.add("show"); anchorBubble();
+  clearTimeout(bubbleT); bubbleT = setTimeout(hideBubble, ms);
+}
+function hideBubble() { clearTimeout(bubbleT); bubble.classList.remove("show"); $("#petEdgeSay").textContent = ""; }
+function hopPet() { if (!state.trip || S.nav !== "guide") return; pet.classList.remove("leap"); void pet.offsetWidth; pet.classList.add("leap"); }
+pet.addEventListener("animationend", e => { if (e.animationName === "leap") pet.classList.remove("leap"); });
+
 function startTrip(p) {
   closeRail();
-  state.trip = { p, step: 0 };
+  const from = placeById(currentScene()) || {};
+  ROUTE = buildRoute(from.turn ?? 50);
+  EYE = from.eye || 1.6;
+  $("#turnSign").classList.toggle("left", ROUTE.dir === "left");
+  const t = state.trip = { p, s: 0, off: 0, lost: false, H: from.routeYaw ?? from.yaw ?? 0, hz: from.horizon || 0 };
   $("#arrived").classList.add("hidden");
+  hideBubble();
   renderTrip();
-  say(`Let's go to ${p.name}! It's a ${p.walk} minute walk.`);
+  viewer.lookAt(t.hz - 8, t.H, 90, 900);   // face down the route
+  setTimeout(() => { if (state.trip === t) { guideSay(`Follow me! ${p.name} is ${fmtDist(ROUTE.len)} away.`); hopPet(); } }, 600);
 }
-function renderTrip() {
+function renderTrip(styleChanged) {
   const t = state.trip;
   hud.classList.toggle("trip", !!t);
   ["traditional", "path", "guide"].forEach(n => hud.classList.toggle("nav-" + n, !!t && S.nav === n));
   $("#sim").classList.toggle("hidden", !t);
-  if (!t) return;
-  const st = STEPS[t.step];
-  $("#navPathD").setAttribute("d", PATHS[st.turn]);
-  $("#navCard").innerHTML = `${ARROWS[st.turn]}<div><strong>${st.text}</strong><span>in ${fmtDist(st.d)}</span></div>`;
-  $("#eta").textContent = `To ${t.p.name} · ${Math.max(1, Math.round(t.p.walk * (1 - t.step / STEPS.length)))} min`;
-  if (S.nav === "guide") say(st.guide, 3500);
-  else if (S.nav === "path" && t.step > 0) say(`${st.text}${st.turn === "right" ? " in " + fmtDist(st.d) : ""}!`, 2500);
+  if (!t || S.nav !== "guide") { hideBubble(); if (pet.classList.contains("anchored")) unanchorPet(); }
+  if (!t) return clearAR();
+  $("#navCard").innerHTML = `<div class="top"><div class="turn" id="ncTurn"></div>
+    <div class="compass" title="Direction of the next turn"><svg id="ncComp" viewBox="0 0 24 24"><path d="M12 3 L18.5 20 L12 15.5 L5.5 20 Z" fill="var(--accent)"/></svg></div></div>
+    <div class="txt"><strong id="ncTitle"></strong><span id="ncSub"></span><div class="bar"><i id="ncBar"></i></div></div>`;
+  ["#destTag", "#destEdgeTxt", "#eta"].forEach(s => { $(s)._t = null; });
+  if (styleChanged && S.nav === "guide") guideSay(guideLine(t));
+  startAR();
 }
 function walkAhead() {
-  const t = state.trip; if (!t) return;
-  hideBanner();
-  if (++t.step >= STEPS.length) return arrive();
-  renderTrip();
+  const t = state.trip; if (!t || t.arriving || t.tw?.s) return;
+  hideBanner(); backOnRoute(t);
+  const to = STOPS.find(v => v > t.s + .5) ?? ROUTE.len, last = to >= ROUTE.len;
+  tween(t, "s", to, last ? 1700 : 1400, () => last ? landAndArrive(t) : guideSay(guideLine(t)));
+  // Turn your head down the route and zoom in a little each step, which reads as walking forward
+  const ahead = routeAt(to + 4);
+  viewer.lookAt(t.hz - 8, t.H + Math.atan2(ahead.tx, ahead.tz) / D2R, Math.max(72, viewer.getHfov() - 6), 1400);
+  hopPet();
 }
 let bannerT;
 function offRoute() {
-  if (!state.trip) return;
+  const t = state.trip; if (!t || t.arriving) return;
   const b = $("#banner");
   b.textContent = S.safety ? "You've left the route · Recalculating…" : "Recalculating route…";
   b.classList.remove("hidden");
-  say("Oops, wrong way! Let's turn around.", 3000);
+  t.lost = true; tween(t, "off", -7, 1300);   // drift 7 m to the left; the route slides off to your right
+  guideSay("Oops, wrong way! The path is over here.", 3000); hopPet();
   clearTimeout(bannerT);
-  bannerT = setTimeout(() => { b.textContent = "Route updated"; bannerT = setTimeout(hideBanner, 1500); }, 2500);
+  bannerT = setTimeout(() => {
+    if (state.trip !== t) return;
+    b.textContent = "Route updated"; backOnRoute(t);
+    bannerT = setTimeout(hideBanner, 1500);
+  }, 2500);
 }
+function backOnRoute(t) { if (!t.lost) return; t.lost = false; tween(t, "off", 0, 1500); guideSay("Back on track! Follow me.", 3000); }
 function hideBanner() { clearTimeout(bannerT); $("#banner").classList.add("hidden"); }
 function endTrip() { state.trip = null; hideBanner(); renderTrip(); }
 function stopTrip() {
   if (!state.trip) return;
-  openRail(confirmView("Stop Trip", `End the trip to ${state.trip.p.name}?`, () => { endTrip(); closeRail(); say("Okay, trip ended. We can go another time!"); }, "No, keep going"));
+  openRail(confirmView("Stop Trip", `End the trip to ${state.trip.p.name}?`, () => {
+    endTrip(); closeRail(); hideBubble(); viewer.lookAt(undefined, undefined, 90, 800);
+  }, "No, keep going"));
 }
 $("#stopBtn").addEventListener("click", stopTrip);
+// The route has shrunk into the pin: drop it, then arrive
+function landAndArrive(t) {
+  t.arriving = true;
+  const pin = $("#destPin"); pin.classList.remove("land"); void pin.offsetWidth; pin.classList.add("land");
+  guideSay(`We made it to ${t.p.name}!`, 3500); hopPet();
+  setTimeout(() => { if (state.trip === t) arrive(); }, 750);
+}
 function arrive() {
   const p = state.trip.p;
   endTrip();
@@ -892,7 +1158,6 @@ function arrive() {
   const arr = $("#arrived");
   arr.classList.remove("hidden");
   setTimeout(() => arr.classList.add("hidden"), 7000);
-  setTimeout(() => say(`We made it to ${p.name}! I took a photo for our Memories.`, 5000), 700);
   const unlock = [];
   SOUVENIRS.forEach(s => {
     if (state.unlocked.includes(s.id)) return;
@@ -904,6 +1169,132 @@ function arrive() {
 }
 $("#simWalk").addEventListener("click", walkAhead);
 $("#simOff").addEventListener("click", offRoute);
+
+/* ---------------- AR overlay (redrawn every frame during a trip) ---------------- */
+let raf = 0;
+function startAR() { if (!raf) raf = requestAnimationFrame(arFrame); }
+function arFrame(now) {
+  raf = 0;
+  const t = state.trip; if (!t) return;
+  stepTweens(t, now);
+  if (state.trip !== t) return;
+  const here = routeAt(t.s);
+  setCam({ x: here.x + here.tz * t.off, z: here.z - here.tx * t.off }, t.H, t.hz);
+  const mode = S.nav, color = t.lost ? "#f0a020" : "#1f7aec";
+  drawRibbon(t, mode === "path", color);
+  drawChevrons(t, mode === "path", now);
+  drawSteps(t, mode === "guide");
+  placeTurnSign(t, mode === "path");
+  placePin(t);
+  placePet(t, mode === "guide");
+  updateNavText(t);
+  raf = requestAnimationFrame(arFrame);
+}
+function drawRibbon(t, on, color) {
+  const from = t.s + .3, end = ROUTE.len;
+  if (!on || end - from < .2) return ["#ribbon", "#ribbonGlow", "#ribbonLine"].forEach(s => $(s).setAttribute("d", ""));
+  const near = offset(routeAt(t.s + 2), 0, 0), far = offset(routeAt(t.s + 50), 0, 0);
+  setGrad("ribbonGrad", near, far, color, [[0, .5], [.45, .38], [1, .12]]);
+  setGrad("lineGrad", near, far, "#fff", [[0, .75], [.5, .4], [1, 0]]);
+  const d = groundD(ribbonPts(from, end, .7));
+  $("#ribbon").setAttribute("d", d); $("#ribbonGlow").setAttribute("d", d);
+  $("#ribbonLine").setAttribute("d", groundD(ribbonPts(from, end, .035)));
+}
+function drawChevrons(t, on, now) {
+  const SP = 3.2, els = pool($("#arChevrons"), 12, { class: "chev" });
+  let n = 0;
+  if (on) {
+    const phase = (now / 1000 * 1.4) % SP;   // chevrons flow toward the destination
+    for (let k = Math.ceil((t.s + 1.2 - phase) / SP); n < els.length; k++) {
+      const d = k * SP + phase, rel = d - t.s;
+      if (d > ROUTE.len - 1.4 || rel > 34) break;
+      const a = routeAt(d), op = clamp((rel - 1.2) / 2, 0, 1) * clamp((34 - rel) / 14, 0, 1) * .92;
+      const P = (u, v) => offset(a, u, v);
+      els[n].setAttribute("d", groundD([P(-.25, -.45), P(.3, 0), P(-.25, .45), P(-.52, .45), P(.03, 0), P(-.52, -.45)]));
+      els[n++].setAttribute("fill-opacity", op.toFixed(2));
+    }
+  }
+  for (; n < els.length; n++) els[n].setAttribute("d", "");
+}
+// Companion guide: faint footprints from your feet to Apollo
+function drawSteps(t, on) {
+  const els = pool($("#arSteps"), 10, { class: "step" }), to = Math.min(ROUTE.len, t.s + 6) - .9;
+  let n = 0;
+  if (on) for (let d = t.s + 2.2, i = 0; d < to && n < els.length; d += .6, i++) {
+    const a = routeAt(d), v = i % 2 ? .1 : -.1, pts = [];
+    for (let j = 0; j < 10; j++) { const th = j / 10 * Math.PI * 2; pts.push(offset(a, Math.cos(th) * .09, v + Math.sin(th) * .04)); }
+    els[n].setAttribute("d", groundD(pts));
+    els[n++].setAttribute("fill-opacity", (.5 * clamp((d - t.s - 2.2) / 1.2, 0, 1) * clamp((to - d) / 1.5, .3, 1)).toFixed(2));
+  }
+  for (; n < els.length; n++) els[n].setAttribute("d", "");
+}
+function anchorAt(el, p, k) { el.style.transform = `translate(${p.s[0].toFixed(1)}px, ${p.s[1].toFixed(1)}px) scale(${k.toFixed(3)})`; }
+function placeTurnSign(t, on) {
+  const el = $("#turnSign"), p = project(ROUTE.corner.x, -EYE + 1.5, ROUTE.corner.z);
+  const show = on && t.s < ROUTE.turnAt + 2 && onScreen(p);
+  el.classList.toggle("on", show);
+  if (show) anchorAt(el, p, clamp(10 / p.d, .45, 1.1));
+}
+function placePin(t) {
+  const end = routeAt(ROUTE.len), p = project(end.x, -EYE, end.z), el = $("#destPin"), edge = $("#destEdge");
+  const vis = onScreen(p, 30);
+  el.classList.toggle("on", vis);
+  if (vis) anchorAt(el, p, clamp(20 / p.d, .9, 1.15));
+  showEdge(edge, !vis, p.c[0]);
+}
+function showEdge(el, on, x) {
+  el.classList.toggle("on", on);
+  if (!on) return;
+  const right = x >= 0;
+  el.classList.toggle("right", right); el.classList.toggle("left", !right);
+  el.querySelector(".arw").textContent = right ? "›" : "‹";
+}
+function placePet(t, on) {
+  if (!on) return $("#petEdge").classList.remove("on");
+  pet.classList.add("anchored");
+  const ps = Math.min(ROUTE.len, t.s + 6), a = routeAt(ps), [x, z] = offset(a, 0, .35), p = project(x, -EYE, z);
+  const vis = onScreen(p, 10);
+  pet.classList.toggle("offscreen", !vis);
+  showEdge($("#petEdge"), !vis, p.c[0]);
+  if (!vis) return;
+  const k = clamp(5 / p.d, .45, 1.05);
+  pet.style.left = (p.s[0] - 42).toFixed(1) + "px";
+  pet.style.bottom = (cam.H - p.s[1]).toFixed(1) + "px";
+  pet.style.transform = `scale(${({ s: .75, m: 1, l: 1.3 }[S.size] * k).toFixed(3)})`;
+  pet.style.setProperty("--inv", (1 / k).toFixed(3));
+  const [ax, az] = offset(routeAt(ps + 2), 0, .35), q = project(ax, -EYE, az);
+  if (q.front) pet.classList.toggle("flip", q.s[0] > p.s[0] + 1);   // face the way we're heading
+  if (bubble.classList.contains("show")) anchorBubble();
+}
+function unanchorPet() {
+  pet.classList.remove("anchored", "offscreen", "flip", "leap");
+  pet.style.transform = ""; pet.style.removeProperty("--inv"); pet.style.left = pet.style.bottom = "";
+  $("#petEdge").classList.remove("on");
+  applyPet();
+}
+const setHTML = (el, html) => { if (el._t !== html) { el._t = html; el.innerHTML = html; } };
+function updateNavText(t) {
+  const rem = ROUTE.len - t.s, info = navInfo(t), dist = `${fmtDist(rem)} · ${minsLeft(t)} min`;
+  setHTML($("#eta"), `To ${esc(t.p.name)} · ${minsLeft(t)} min`);
+  setHTML($("#destTag"), `${esc(t.p.name)}<small>${dist}</small>`);
+  setHTML($("#destEdgeTxt"), `${esc(t.p.name)} · ${fmtDist(rem)}`);
+  if (S.nav !== "traditional") return;
+  setHTML($("#ncTurn"), ARROWS[info.icon]);
+  setHTML($("#ncTitle"), esc(info.title));
+  setHTML($("#ncSub"), esc(info.sub));
+  $("#ncBar").style.width = (t.s / ROUTE.len * 100).toFixed(1) + "%";
+  // Compass: which way the next waypoint is, relative to where you're looking
+  const wp = t.s < ROUTE.turnAt ? ROUTE.corner : routeAt(ROUTE.len), dx = wp.x - cam.x, dz = wp.z - cam.z;
+  const bearing = Math.atan2(dx * cam.cy - dz * cam.sy, dx * cam.sy + dz * cam.cy) / D2R;
+  $("#ncComp").style.transform = `rotate(${bearing.toFixed(1)}deg)`;
+}
+function clearAR() {
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  ["#ribbon", "#ribbonGlow", "#ribbonLine"].forEach(s => $(s).setAttribute("d", ""));
+  document.querySelectorAll("#arChevrons path, #arSteps path").forEach(e => e.setAttribute("d", ""));
+  document.querySelectorAll(".ar-anchor, .edge").forEach(e => e.classList.remove("on"));
+  $("#destPin").classList.remove("land");
+}
 
 /* ---------------- Talking (voice) ---------------- */
 function askMinutes(n) {
